@@ -21,26 +21,6 @@ struct UpdatesPaginationState {
   }
 }
 
-struct BranchesPaginationState {
-  let pageSize: Int
-  private(set) var nextCursor: String?
-  private(set) var hasMore = true
-
-  init(pageSize: Int) {
-    self.pageSize = pageSize
-  }
-
-  mutating func reset() {
-    nextCursor = nil
-    hasMore = true
-  }
-
-  mutating func didReceivePage(pageInfo: PageInfo) {
-    nextCursor = pageInfo.endCursor
-    hasMore = pageInfo.hasNextPage
-  }
-}
-
 struct DevServer: Hashable {
   let url: String
   let description: String

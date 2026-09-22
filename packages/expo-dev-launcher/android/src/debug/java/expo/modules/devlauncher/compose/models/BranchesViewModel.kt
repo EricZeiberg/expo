@@ -109,7 +109,7 @@ class BranchesViewModel : ViewModel() {
 
     val appId = updateConfiguration.appId
     val runtimeVersion = updateConfiguration.runtimeVersion
-    val limit = 50
+    val limit = 20
 
     val branches = if (runtimeVersion != null) {
       graphQLService

@@ -23,7 +23,8 @@ sealed interface BranchAction {
 
 data class BranchState(
   val updates: List<Update> = emptyList(),
-  val isLoading: Boolean = false
+  val isLoading: Boolean = false,
+  val loadingUpdateId: String? = null
 )
 
 class BranchViewModel(private val branchName: String) : ViewModel() {
@@ -60,7 +61,7 @@ class BranchViewModel(private val branchName: String) : ViewModel() {
 
     val appId = updateConfiguration.appId
     val runtimeVersion = updateConfiguration.runtimeVersion
-    val limit = 50
+    val limit = 20
 
     val updates = graphQLService.fetchUpdates(
       appId = appId,
@@ -91,10 +92,18 @@ class BranchViewModel(private val branchName: String) : ViewModel() {
     when (action) {
       BranchAction.LoadMoreUpdates -> viewModelScope.launch { loadMoreUpdates() }
       is BranchAction.OpenUpdate -> {
+        if (_state.value.loadingUpdateId != null) {
+          return
+        }
+        _state.value = _state.value.copy(loadingUpdateId = action.update.id)
         launcher.coroutineScope.launch {
-          launcher.loadApp(
-            formatUpdateUrl(action.update.permalink, action.update.name)
-          )
+          try {
+            launcher.loadApp(
+              formatUpdateUrl(action.update.permalink, action.update.name)
+            )
+          } finally {
+            _state.value = _state.value.copy(loadingUpdateId = null)
+          }
         }
       }
     }

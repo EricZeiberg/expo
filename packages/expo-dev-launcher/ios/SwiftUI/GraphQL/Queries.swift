@@ -31,33 +31,24 @@ class Queries {
 
   static func getBranches(
     appId: String,
-    after: String?,
-    first: Int,
+    offset: Int,
+    limit: Int,
     runtimeVersion: String,
-    platform: String,
-    searchTerm: String?
-  ) async throws -> BranchesPage {
+    platform: String
+  ) async throws -> [Branch] {
     let query = """
-    query getBranches($appId: String!, $after: String, $first: Int!, $runtimeVersion: String!, $platform: AppPlatform!, $searchTerm: String) {
+    query getBranches($appId: String!, $offset: Int!, $limit: Int!, $runtimeVersion: String!, $platform: AppPlatform!) {
       app {
         byId(appId: $appId) {
-          branchesPaginated(after: $after, first: $first, filter: { searchTerm: $searchTerm }) {
-            edges {
-              node {
-                id
-                name
-                compatibleUpdates: updates(offset: 0, limit: 1, filter: { runtimeVersions: [$runtimeVersion], platform: $platform }) {
-                  id
-                  message
-                  runtimeVersion
-                  createdAt
-                  manifestPermalink
-                }
-              }
-            }
-            pageInfo {
-              hasNextPage
-              endCursor
+          updateBranches(offset: $offset, limit: $limit) {
+            id
+            name
+            compatibleUpdates: updates(offset: 0, limit: 1, filter: { runtimeVersions: [$runtimeVersion], platform: $platform }) {
+              id
+              message
+              runtimeVersion
+              createdAt
+              manifestPermalink
             }
           }
         }
@@ -67,19 +58,14 @@ class Queries {
 
     let variables: [String: Any] = [
       "appId": appId,
-      "after": after ?? NSNull(),
-      "first": first,
+      "offset": offset,
+      "limit": limit,
       "runtimeVersion": runtimeVersion,
-      "platform": platform,
-      "searchTerm": searchTerm ?? NSNull()
+      "platform": platform
     ]
 
-    let response: BranchesPaginatedResponse = try await APIClient.shared.request(query, variables: variables)
-    let connection = response.data.app.byId.branchesPaginated
-    return BranchesPage(
-      branches: connection.edges.map(\.node),
-      pageInfo: connection.pageInfo
-    )
+    let response: BranchesResponse = try await APIClient.shared.request(query, variables: variables)
+    return response.data.app.byId.updateBranches
   }
 
   static func getChannels(appId: String) async throws -> [Channel] {

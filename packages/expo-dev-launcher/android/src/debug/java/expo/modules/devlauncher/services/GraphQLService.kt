@@ -206,7 +206,7 @@ class GraphQLService(
     appId: String,
     runtimeVersion: String,
     offset: Int = 0,
-    limit: Int = 50
+    limit: Int = 20
   ): GraphQLResponse<BranchesData> {
     return execute(
       GET_BRANCHES_WITH_COMPATIBLE_UPDATE_QUERY,
@@ -223,7 +223,7 @@ class GraphQLService(
   suspend fun fetchBranches(
     appId: String,
     offset: Int = 0,
-    limit: Int = 50
+    limit: Int = 20
   ): GraphQLResponse<BranchesData> {
     return execute(
       GET_BRANCHES_QUERY,
@@ -240,7 +240,7 @@ class GraphQLService(
     appId: String,
     branchName: String,
     offset: Int = 0,
-    limit: Int = 50
+    limit: Int = 20
   ): GraphQLResponse<UpdatesData> {
     return execute(
       GET_UPDATES_WITH_FILTERS_QUERY,

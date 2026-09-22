@@ -96,10 +96,15 @@ struct BranchBadge: View {
 }
 
 func formattedUpdateDate(_ dateString: String) -> String {
+  let fractionalSecondsFormatter = ISO8601DateFormatter()
+  fractionalSecondsFormatter.formatOptions.insert(.withFractionalSeconds)
+
   let formatter = ISO8601DateFormatter()
-  guard let date = formatter.date(from: dateString) else {
+  guard let date = fractionalSecondsFormatter.date(from: dateString) ?? formatter.date(from: dateString) else {
     return dateString
   }
 
-  return date.formatted(date: .abbreviated, time: .shortened)
+  let relativeFormatter = RelativeDateTimeFormatter()
+  relativeFormatter.unitsStyle = .short
+  return relativeFormatter.localizedString(for: date, relativeTo: .now)
 }

@@ -8,7 +8,7 @@ struct BranchDetailsView: View {
   @State private var isLoadingInitial = false
   @State private var isLoadingMore = false
   @State private var errorMessage: String?
-  @State private var pagination = UpdatesPaginationState(pageSize: 50)
+  @State private var pagination = UpdatesPaginationState(pageSize: 20)
 
   var body: some View {
     ScrollView {

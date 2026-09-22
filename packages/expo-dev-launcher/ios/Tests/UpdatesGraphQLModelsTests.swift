@@ -11,42 +11,31 @@ class UpdatesGraphQLModelsTests: XCTestCase {
       "data": {
         "app": {
           "byId": {
-            "branchesPaginated": {
-              "edges": [
-                {
-                  "node": {
-                    "id": "branch-id",
-                    "name": "production",
-                    "compatibleUpdates": [
-                      {
-                        "id": "update-id",
-                        "message": "Release 1",
-                        "runtimeVersion": "1.0.0",
-                        "createdAt": "2026-09-21T12:00:00.000Z",
-                        "manifestPermalink": "https://u.expo.dev/update-id"
-                      }
-                    ]
+            "updateBranches": [
+              {
+                "id": "branch-id",
+                "name": "production",
+                "compatibleUpdates": [
+                  {
+                    "id": "update-id",
+                    "message": "Release 1",
+                    "runtimeVersion": "1.0.0",
+                    "createdAt": "2026-09-21T12:00:00.000Z",
+                    "manifestPermalink": "https://u.expo.dev/update-id"
                   }
-                }
-              ],
-              "pageInfo": {
-                "hasNextPage": true,
-                "endCursor": "next-cursor"
+                ]
               }
-            }
+            ]
           }
         }
       }
     }
     """
 
-    let response = try JSONDecoder().decode(BranchesPaginatedResponse.self, from: Data(json.utf8))
-    let page = response.data.app.byId.branchesPaginated
-    let branch = try XCTUnwrap(page.edges.first?.node)
+    let response = try JSONDecoder().decode(BranchesResponse.self, from: Data(json.utf8))
+    let branch = try XCTUnwrap(response.data.app.byId.updateBranches.first)
     let update = try XCTUnwrap(branch.compatibleUpdate)
 
-    XCTAssertTrue(page.pageInfo.hasNextPage)
-    XCTAssertEqual(page.pageInfo.endCursor, "next-cursor")
     XCTAssertEqual(branch.id, "branch-id")
     XCTAssertEqual(branch.name, "production")
     XCTAssertEqual(update.id, "update-id")
@@ -68,19 +57,5 @@ class UpdatesGraphQLModelsTests: XCTestCase {
 
     XCTAssertEqual(pagination.offset, 53)
     XCTAssertFalse(pagination.hasMore)
-  }
-
-  func testBranchPaginationTracksCursorAndResetsForSearch() {
-    var pagination = BranchesPaginationState(pageSize: 25)
-
-    pagination.didReceivePage(pageInfo: PageInfo(hasNextPage: true, endCursor: "next-cursor"))
-
-    XCTAssertEqual(pagination.nextCursor, "next-cursor")
-    XCTAssertTrue(pagination.hasMore)
-
-    pagination.reset()
-
-    XCTAssertNil(pagination.nextCursor)
-    XCTAssertTrue(pagination.hasMore)
   }
 }

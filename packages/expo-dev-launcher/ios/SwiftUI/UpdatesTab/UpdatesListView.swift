@@ -6,13 +6,20 @@ struct BranchesListView: View {
   @State private var isLoadingInitial = false
   @State private var isLoadingMore = false
   @State private var errorMessage: String?
-  @State private var pagination = BranchesPaginationState(pageSize: 25)
+  @State private var pagination = UpdatesPaginationState(pageSize: 20)
   @State private var isSearchPresented = false
   @State private var searchText = ""
 
   private var searchTerm: String? {
     let trimmedSearchText = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     return trimmedSearchText.isEmpty ? nil : trimmedSearchText
+  }
+
+  private var visibleBranches: [Branch] {
+    guard let searchTerm else {
+      return branches
+    }
+    return branches.filter { $0.name.localizedCaseInsensitiveContains(searchTerm) }
   }
 
   var body: some View {
@@ -25,7 +32,7 @@ struct BranchesListView: View {
             loading
           } else if let message = errorMessage, branches.isEmpty {
             errorView(message: message)
-          } else if branches.isEmpty {
+        } else if visibleBranches.isEmpty {
             emptyBranches
               .frame(
                 maxWidth: .infinity,
@@ -34,7 +41,7 @@ struct BranchesListView: View {
               )
           } else {
             LazyVStack(spacing: 8) {
-              ForEach(Array(branches.enumerated()), id: \.element.id) { index, branch in
+              ForEach(Array(visibleBranches.enumerated()), id: \.element.id) { index, branch in
                 NavigationLink {
                   BranchDetailsView(branchName: branch.name)
                     .environmentObject(viewModel)
@@ -43,7 +50,7 @@ struct BranchesListView: View {
                 }
                 .buttonStyle(.plain)
                 .onAppear {
-                  if index >= branches.count - 5 {
+                  if index >= visibleBranches.count - 5 {
                     loadNextPage()
                   }
                 }
@@ -60,13 +67,7 @@ struct BranchesListView: View {
         .padding()
       }
     }
-    .task(id: searchTerm) {
-      if searchTerm != nil {
-        try? await Task.sleep(for: .milliseconds(300))
-      }
-      guard !Task.isCancelled else {
-        return
-      }
+    .task {
       await reloadBranches()
     }
   }
@@ -119,7 +120,7 @@ struct BranchesListView: View {
     errorMessage = nil
     isLoadingInitial = false
     isLoadingMore = false
-    pagination.reset()
+    pagination = UpdatesPaginationState(pageSize: 20)
     await loadInitialPage()
   }
 
@@ -127,32 +128,30 @@ struct BranchesListView: View {
     guard !isLoadingInitial else {
       return
     }
-    let requestedSearchTerm = searchTerm
     isLoadingInitial = true
     errorMessage = nil
 
     do {
-      let page = try await Queries.getBranches(
+      let fetchedBranches = try await Queries.getBranches(
         appId: viewModel.structuredBuildInfo.appId,
-        after: nil,
-        first: pagination.pageSize,
+        offset: 0,
+        limit: pagination.pageSize,
         runtimeVersion: viewModel.structuredBuildInfo.runtimeVersion,
-        platform: "IOS",
-        searchTerm: requestedSearchTerm
+        platform: "IOS"
       )
 
-      guard !Task.isCancelled, requestedSearchTerm == searchTerm else {
+      guard !Task.isCancelled else {
         return
       }
-      branches = page.branches
-      pagination.didReceivePage(pageInfo: page.pageInfo)
+      branches = fetchedBranches
+      pagination.didReceivePage(itemCount: fetchedBranches.count)
     } catch {
-      if !Task.isCancelled, requestedSearchTerm == searchTerm {
+      if !Task.isCancelled {
         errorMessage = error.localizedDescription
       }
     }
 
-    if !Task.isCancelled, requestedSearchTerm == searchTerm {
+    if !Task.isCancelled {
       isLoadingInitial = false
     }
   }
@@ -168,37 +167,34 @@ struct BranchesListView: View {
   }
 
   private func loadNextPage() async {
-    guard !isLoadingInitial, !isLoadingMore, pagination.hasMore,
-          let cursor = pagination.nextCursor else {
+    guard !isLoadingInitial, !isLoadingMore, pagination.hasMore else {
       return
     }
 
-    let requestedSearchTerm = searchTerm
     isLoadingMore = true
     errorMessage = nil
 
     do {
-      let page = try await Queries.getBranches(
+      let fetchedBranches = try await Queries.getBranches(
         appId: viewModel.structuredBuildInfo.appId,
-        after: cursor,
-        first: pagination.pageSize,
+        offset: pagination.offset,
+        limit: pagination.pageSize,
         runtimeVersion: viewModel.structuredBuildInfo.runtimeVersion,
-        platform: "IOS",
-        searchTerm: requestedSearchTerm
+        platform: "IOS"
       )
 
-      guard !Task.isCancelled, requestedSearchTerm == searchTerm else {
+      guard !Task.isCancelled else {
         return
       }
-      branches.append(contentsOf: page.branches)
-      pagination.didReceivePage(pageInfo: page.pageInfo)
+      branches.append(contentsOf: fetchedBranches)
+      pagination.didReceivePage(itemCount: fetchedBranches.count)
     } catch {
-      if !Task.isCancelled, requestedSearchTerm == searchTerm {
+      if !Task.isCancelled {
         errorMessage = error.localizedDescription
       }
     }
 
-    if !Task.isCancelled, requestedSearchTerm == searchTerm {
+    if !Task.isCancelled {
       isLoadingMore = false
     }
   }

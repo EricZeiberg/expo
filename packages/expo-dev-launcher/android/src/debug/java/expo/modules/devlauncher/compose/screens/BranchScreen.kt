@@ -43,6 +43,7 @@ fun BranchScreen(
   branchName: String,
   updates: List<Update>,
   isLoading: Boolean,
+  loadingUpdateId: String? = null,
   goBack: () -> Unit = {},
   onAction: (BranchAction) -> Unit = {}
 ) {
@@ -116,6 +117,7 @@ fun BranchScreen(
                   NewAppTheme.colors.background.subtle,
                   shape = RoundedCornerShape(NewAppTheme.borderRadius.xl)
                 ),
+              enabled = loadingUpdateId == null,
               onClick = {
                 onAction(BranchAction.OpenUpdate(update))
               }
@@ -146,7 +148,7 @@ fun BranchScreen(
                   )
 
                   NewText(
-                    "Published: $formatedTime",
+                    "Published $formatedTime",
                     style = NewAppTheme.font.sm,
                     color = NewAppTheme.colors.text.secondary
                   )
@@ -162,10 +164,14 @@ fun BranchScreen(
                   }
                 }
 
-                LauncherIcons.Chevron(
-                  size = 16.dp,
-                  tint = NewAppTheme.colors.icon.tertiary
-                )
+                if (loadingUpdateId == update.id) {
+                  CircularProgressBar(size = 20.dp)
+                } else {
+                  LauncherIcons.Chevron(
+                    size = 16.dp,
+                    tint = NewAppTheme.colors.icon.tertiary
+                  )
+                }
               }
             }
 
