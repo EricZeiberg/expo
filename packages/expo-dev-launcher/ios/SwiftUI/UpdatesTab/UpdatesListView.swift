@@ -28,7 +28,7 @@ struct BranchesListView: View {
         VStack(alignment: .leading, spacing: 12) {
           listHeader
 
-          if isLoadingInitial {
+          if isLoadingInitial && branches.isEmpty {
             loading
           } else if let message = errorMessage, branches.isEmpty {
             errorView(message: message)
@@ -66,9 +66,12 @@ struct BranchesListView: View {
         }
         .padding()
       }
+      .refreshable {
+        await reloadBranches()
+      }
     }
     .task {
-      await reloadBranches()
+      await loadInitialBranches()
     }
   }
 
@@ -116,20 +119,12 @@ struct BranchesListView: View {
   }
 
   private func reloadBranches() async {
-    branches = []
-    errorMessage = nil
-    isLoadingInitial = false
-    isLoadingMore = false
-    pagination = UpdatesPaginationState(pageSize: 20)
-    await loadInitialPage()
-  }
-
-  private func loadInitialPage() async {
-    guard !isLoadingInitial else {
+    guard !isLoadingInitial, !isLoadingMore else {
       return
     }
+
     isLoadingInitial = true
-    errorMessage = nil
+    defer { isLoadingInitial = false }
 
     do {
       let fetchedBranches = try await Queries.getBranches(
@@ -144,16 +139,21 @@ struct BranchesListView: View {
         return
       }
       branches = fetchedBranches
+      pagination = UpdatesPaginationState(pageSize: 20)
       pagination.didReceivePage(itemCount: fetchedBranches.count)
+      errorMessage = nil
     } catch {
       if !Task.isCancelled {
         errorMessage = error.localizedDescription
       }
     }
+  }
 
-    if !Task.isCancelled {
-      isLoadingInitial = false
+  private func loadInitialBranches() async {
+    guard branches.isEmpty else {
+      return
     }
+    await reloadBranches()
   }
 
   private func loadNextPage() {
@@ -172,7 +172,7 @@ struct BranchesListView: View {
     }
 
     isLoadingMore = true
-    errorMessage = nil
+    defer { isLoadingMore = false }
 
     do {
       let fetchedBranches = try await Queries.getBranches(
@@ -188,14 +188,11 @@ struct BranchesListView: View {
       }
       branches.append(contentsOf: fetchedBranches)
       pagination.didReceivePage(itemCount: fetchedBranches.count)
+      errorMessage = nil
     } catch {
       if !Task.isCancelled {
         errorMessage = error.localizedDescription
       }
-    }
-
-    if !Task.isCancelled {
-      isLoadingMore = false
     }
   }
 

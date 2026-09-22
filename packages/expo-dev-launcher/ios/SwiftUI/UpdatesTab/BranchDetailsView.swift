@@ -13,7 +13,7 @@ struct BranchDetailsView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        if isLoadingInitial {
+        if isLoadingInitial && updates.isEmpty {
           loading
         } else if let message = errorMessage, updates.isEmpty {
           errorView(message: message)
@@ -47,6 +47,9 @@ struct BranchDetailsView: View {
       }
       .padding()
     }
+    .refreshable {
+      await refreshUpdates()
+    }
     .task {
       await loadInitialUpdates()
     }
@@ -58,8 +61,17 @@ struct BranchDetailsView: View {
     guard updates.isEmpty else {
       return
     }
+
+    await refreshUpdates()
+  }
+
+  private func refreshUpdates() async {
+    guard !isLoadingInitial, !isLoadingMore else {
+      return
+    }
+
     isLoadingInitial = true
-    errorMessage = nil
+    defer { isLoadingInitial = false }
 
     do {
       let fetchedUpdates = try await Queries.getUpdatesForBranch(
@@ -69,13 +81,18 @@ struct BranchDetailsView: View {
         limit: pagination.pageSize
       )
 
+      guard !Task.isCancelled else {
+        return
+      }
       updates = fetchedUpdates
+      pagination = UpdatesPaginationState(pageSize: 20)
       pagination.didReceivePage(itemCount: fetchedUpdates.count)
+      errorMessage = nil
     } catch {
-      errorMessage = error.localizedDescription
+      if !Task.isCancelled {
+        errorMessage = error.localizedDescription
+      }
     }
-
-    isLoadingInitial = false
   }
 
   private func loadNextPage() {
@@ -94,7 +111,7 @@ struct BranchDetailsView: View {
     }
 
     isLoadingMore = true
-    errorMessage = nil
+    defer { isLoadingMore = false }
 
     do {
       let fetchedUpdates = try await Queries.getUpdatesForBranch(
@@ -106,11 +123,10 @@ struct BranchDetailsView: View {
 
       updates.append(contentsOf: fetchedUpdates)
       pagination.didReceivePage(itemCount: fetchedUpdates.count)
+      errorMessage = nil
     } catch {
       errorMessage = error.localizedDescription
     }
-
-    isLoadingMore = false
   }
 
   private var loading: some View {
