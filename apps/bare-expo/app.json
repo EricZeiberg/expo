@@ -9,28 +9,55 @@
     "facebookDisplayName": "Expo APIs",
     "privacy": "unlisted",
     "version": "1.0.0",
-    "platforms": ["ios", "android", "web", "macos"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "userInterfaceStyle": "automatic",
     "android": {
-      "scheme": ["com.googleusercontent.apps.29635966244-knmlpr1upnv6rs4bumqea7hpit4o7kg2"],
+      "scheme": "com.googleusercontent.apps.29635966244-knmlpr1upnv6rs4bumqea7hpit4o7kg2",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000020"
       },
-      "package": "dev.expo.payments"
+      "package": "dev.expo.payments",
+      "permissions": [
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.WAKE_LOCK",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "com.google.android.gms.permission.AD_ID",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+      ]
     },
     "ios": {
-      "scheme": [
-        "msauth.dev.expo.Payments",
-        "com.googleusercontent.apps.29635966244-v8mbqt2mtno71thelt7f2i6pob104f6e"
-      ],
       "bundleIdentifier": "dev.expo.Payments",
       "supportsTablet": true,
       "requireFullScreen": false,
       "entitlements": {
-        "com.apple.security.application-groups": ["group.dev.expo.Payments"]
+        "com.apple.security.application-groups": [
+          "group.dev.expo.Payments"
+        ]
       },
-      "associatedDomains": ["applinks:bare-expo.expo.app", "webcredentials:bare-expo.expo.app"]
+      "associatedDomains": [
+        "applinks:bare-expo.expo.app",
+        "webcredentials:bare-expo.expo.app"
+      ]
     },
     "web": {
       "bundler": "metro"
@@ -39,15 +66,7 @@
       "serviceWorkerPath": "/expo-service-worker.js",
       "vapidPublicKey": "BNHvR05XkY5LH9GdN0GreLx2wZnK9IwNJGVmo3jujIkFni4of26E3U3fnt9nUrZfM7h0omdIHKM0eshkzTSFOWQ"
     },
-    "extra": {
-      "eas": {
-        "projectId": "2c28de10-a2cd-11e6-b8ce-59d1587e6774"
-      }
-    },
     "runtimeVersion": "1.0.0",
-    "updates": {
-      "url": "https://u.expo.dev/2c28de10-a2cd-11e6-b8ce-59d1587e6774"
-    },
     "plugins": [
       "expo-router",
       "expo-video",
@@ -69,7 +88,9 @@
       [
         "expo-font",
         {
-          "fonts": ["./assets/icomoon.ttf"]
+          "fonts": [
+            "./assets/icomoon.ttf"
+          ]
         }
       ],
       [
@@ -85,7 +106,9 @@
         {
           "icon": "./assets/ic_stat_notifications.png",
           "color": "#4630EB",
-          "sounds": ["./assets/notification.wav"]
+          "sounds": [
+            "./assets/notification.wav"
+          ]
         }
       ],
       [
@@ -112,7 +135,7 @@
         }
       ],
       [
-        "expo-web-browser",
+        "../../packages/expo-web-browser/app.plugin.js",
         {
           "experimentalLauncherActivity": true
         }
@@ -136,8 +159,24 @@
           "../native-component-list/src/screens/ModulesCore",
           "../native-component-list/app-intents"
         ],
-        "xcodeProjectTargets": ["BareExpo"]
+        "xcodeProjectTargets": [
+          "BareExpo"
+        ]
       }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "8cdbf82b-d008-4e78-a7cc-d680d6de846a"
+      }
+    },
+    "owner": "ericzeiberg",
+    "updates": {
+      "url": "https://u.expo.dev/8cdbf82b-d008-4e78-a7cc-d680d6de846a"
     }
   }
 }

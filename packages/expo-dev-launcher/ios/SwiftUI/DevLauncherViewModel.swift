@@ -68,6 +68,7 @@ class DevLauncherViewModel: ObservableObject {
   }
   @Published var selectedAccountId: String?
   @Published var isLoadingServer: Bool = false
+  @Published var loadingAppURL: String?
   @Published var isLoadingLocalBundle: Bool = false
   @Published var permissionStatus: LocalNetworkPermissionStatus = .unknown
 
@@ -221,23 +222,26 @@ class DevLauncherViewModel: ObservableObject {
   }
 
   func openApp(url: String) {
-    guard let bundleUrl = URL(string: url) else {
+    guard !isLoadingServer, let bundleUrl = URL(string: url) else {
       return
     }
 
     isLoadingServer = true
+    loadingAppURL = url
 
     EXDevLauncherController.sharedInstance().loadApp(
       bundleUrl,
       onSuccess: { [weak self] in
         DispatchQueue.main.async {
           self?.isLoadingServer = false
+          self?.loadingAppURL = nil
         }
       },
       onError: { [weak self] error in
         let message = DevLauncherLoadErrorMessage.message(for: error as NSError, url: url)
         DispatchQueue.main.async {
           self?.isLoadingServer = false
+          self?.loadingAppURL = nil
           self?.showErrorAlert(message)
         }
       })

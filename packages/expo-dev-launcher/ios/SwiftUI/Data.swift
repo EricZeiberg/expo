@@ -1,3 +1,4 @@
+import Foundation
 import Network
 
 struct DiscoveryResult {
@@ -5,11 +6,39 @@ struct DiscoveryResult {
   let endpoint: NWEndpoint
 }
 
-struct BranchWithUpdates {
-  let id: String
-  let name: String
-  let updates: [Update]
-  let hasCompatibleUpdates: Bool
+struct UpdatesPaginationState {
+  let pageSize: Int
+  private(set) var offset = 0
+  private(set) var hasMore = true
+
+  init(pageSize: Int) {
+    self.pageSize = pageSize
+  }
+
+  mutating func didReceivePage(itemCount: Int) {
+    offset += itemCount
+    hasMore = itemCount == pageSize
+  }
+}
+
+struct BranchesPaginationState {
+  let pageSize: Int
+  private(set) var nextCursor: String?
+  private(set) var hasMore = true
+
+  init(pageSize: Int) {
+    self.pageSize = pageSize
+  }
+
+  mutating func reset() {
+    nextCursor = nil
+    hasMore = true
+  }
+
+  mutating func didReceivePage(pageInfo: PageInfo) {
+    nextCursor = pageInfo.endCursor
+    hasMore = pageInfo.hasNextPage
+  }
 }
 
 struct DevServer: Hashable {

@@ -1,141 +1,206 @@
 import SwiftUI
-// swiftlint:disable closure_body_length
 
-struct UpdatesListView: View {
+struct BranchesListView: View {
   @EnvironmentObject var viewModel: DevLauncherViewModel
-  @State private var branches: [BranchWithUpdates] = []
-  @State private var updates: [(update: Update, branchName: String)] = []
-  @State private var filteredUpdates: [(update: Update, branchName: String)] = []
-  @State private var filterByCompatibility = false
-  @State private var sortByRecency = true
-  @State private var isLoading = false
+  @State private var branches: [Branch] = []
+  @State private var isLoadingInitial = false
+  @State private var isLoadingMore = false
   @State private var errorMessage: String?
+  @State private var pagination = BranchesPaginationState(pageSize: 25)
+  @State private var isSearchPresented = false
+  @State private var searchText = ""
+
+  private var searchTerm: String? {
+    let trimmedSearchText = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmedSearchText.isEmpty ? nil : trimmedSearchText
+  }
 
   var body: some View {
-    VStack(spacing: 20) {
-      HStack {
-        Toggle("Compatible only", isOn: $filterByCompatibility)
-        Spacer()
-        Button(sortByRecency ? "Newest first" : "Oldest first") {
-          sortByRecency.toggle()
-          applyFilters()
-        }
-        .font(.caption)
-        .foregroundColor(.blue)
-      }
-      .padding()
-      .background(Color.expoSecondarySystemBackground)
-      .cornerRadius(12)
+    GeometryReader { geometry in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          listHeader
 
-      if isLoading {
-        loading
-      } else if let message = errorMessage {
-        createError(message: message)
-      } else if filteredUpdates.isEmpty {
-        emptyUpdates
-      } else {
-        LazyVStack(alignment: .leading) {
-          Text("Updates (\(filteredUpdates.count))".uppercased())
-            .font(.caption)
-            .foregroundColor(.primary.opacity(0.6))
-          ForEach(filteredUpdates, id: \.update.id) { tuple in
-            UpdateRow(update: tuple.update, branchName: tuple.branchName, isCompatible: viewModel.isCompatibleRuntime(tuple.update.runtimeVersion))
-          }
-        }
-      }
-    }
-    .padding()
-    .onChange(of: filterByCompatibility) { _ in
-      applyFilters()
-    }
-    .onChange(of: sortByRecency) { _ in
-      applyFilters()
-    }
-    .onAppear {
-      loadBranches()
-    }
-  }
+          if isLoadingInitial {
+            loading
+          } else if let message = errorMessage, branches.isEmpty {
+            errorView(message: message)
+          } else if branches.isEmpty {
+            emptyBranches
+              .frame(
+                maxWidth: .infinity,
+                minHeight: geometry.size.height - (isSearchPresented ? 88 : 32),
+                alignment: .center
+              )
+          } else {
+            LazyVStack(spacing: 8) {
+              ForEach(Array(branches.enumerated()), id: \.element.id) { index, branch in
+                NavigationLink {
+                  BranchDetailsView(branchName: branch.name)
+                    .environmentObject(viewModel)
+                } label: {
+                  branchCard(branch)
+                }
+                .buttonStyle(.plain)
+                .onAppear {
+                  if index >= branches.count - 5 {
+                    loadNextPage()
+                  }
+                }
+              }
 
-  private func loadBranches() {
-    isLoading = true
-    errorMessage = nil
-
-    Task {
-      do {
-        let fetchedBranches = try await Queries.getBranches(
-          appId: viewModel.structuredBuildInfo.appId,
-          offset: 0,
-          limit: 50,
-          runtimeVersion: viewModel.structuredBuildInfo.runtimeVersion,
-          platform: "IOS"
-        )
-
-        var branchesWithUpdates: [BranchWithUpdates] = []
-
-        for branch in fetchedBranches {
-          do {
-            let (updates, _) = try await Queries.getUpdatesForBranch(
-              appId: viewModel.structuredBuildInfo.appId,
-              branchName: branch.name,
-              page: 1,
-              pageSize: 10
-            )
-
-            let branchWithUpdates = BranchWithUpdates(
-              id: branch.id,
-              name: branch.name,
-              updates: updates,
-              hasCompatibleUpdates: !branch.compatibleUpdates.isEmpty
-            )
-            branchesWithUpdates.append(branchWithUpdates)
-          } catch {
-            let branchWithUpdates = BranchWithUpdates(
-              id: branch.id,
-              name: branch.name,
-              updates: [],
-              hasCompatibleUpdates: !branch.compatibleUpdates.isEmpty
-            )
-            branchesWithUpdates.append(branchWithUpdates)
-          }
-        }
-
-        await MainActor.run {
-          self.branches = branchesWithUpdates
-          self.updates = branchesWithUpdates.flatMap { branch in
-            branch.updates.map { update in
-              (update: update, branchName: branch.name)
+              if isLoadingMore {
+                loading
+              } else if let message = errorMessage {
+                retryRow(message: message)
+              }
             }
           }
-          self.applyFilters()
-          self.isLoading = false
         }
-      } catch {
-        await MainActor.run {
-          self.errorMessage = error.localizedDescription
-          self.isLoading = false
-        }
+        .padding()
       }
+    }
+    .task(id: searchTerm) {
+      if searchTerm != nil {
+        try? await Task.sleep(for: .milliseconds(300))
+      }
+      guard !Task.isCancelled else {
+        return
+      }
+      await reloadBranches()
     }
   }
 
-  private func applyFilters() {
-    var filtered = updates
+  @ViewBuilder
+  private var listHeader: some View {
+    HStack {
+      Text("BRANCHES")
+        .font(.caption)
+        .foregroundStyle(.secondary)
 
-    if filterByCompatibility {
-      filtered = filtered.filter { viewModel.isCompatibleRuntime($0.update.runtimeVersion) }
+      Spacer()
+
+      Button {
+        isSearchPresented.toggle()
+        if !isSearchPresented {
+          searchText = ""
+        }
+      } label: {
+        Image(systemName: isSearchPresented ? "xmark" : "magnifyingglass")
+      }
+      .accessibilityLabel(isSearchPresented ? "Close branch search" : "Search branches")
     }
 
-    filtered.sort {
-      let formatter = DateFormatter()
-      formatter.dateFormat = "MMMM d, yyyy, h:mma"
+    if isSearchPresented {
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass")
+          .foregroundStyle(.secondary)
+        TextField("Search branches", text: $searchText)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+        if !searchText.isEmpty {
+          Button {
+            searchText = ""
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+              .foregroundStyle(.secondary)
+          }
+          .accessibilityLabel("Clear branch search")
+        }
+      }
+      .padding(10)
+      .background(Color.expoSecondarySystemBackground)
+      .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+  }
 
-      let date1 = formatter.date(from: $0.update.createdAt) ?? Date.distantPast
-      let date2 = formatter.date(from: $1.update.createdAt) ?? Date.distantPast
+  private func reloadBranches() async {
+    branches = []
+    errorMessage = nil
+    isLoadingInitial = false
+    isLoadingMore = false
+    pagination.reset()
+    await loadInitialPage()
+  }
 
-      return sortByRecency ? date1 > date2 : date1 < date2
+  private func loadInitialPage() async {
+    guard !isLoadingInitial else {
+      return
+    }
+    let requestedSearchTerm = searchTerm
+    isLoadingInitial = true
+    errorMessage = nil
+
+    do {
+      let page = try await Queries.getBranches(
+        appId: viewModel.structuredBuildInfo.appId,
+        after: nil,
+        first: pagination.pageSize,
+        runtimeVersion: viewModel.structuredBuildInfo.runtimeVersion,
+        platform: "IOS",
+        searchTerm: requestedSearchTerm
+      )
+
+      guard !Task.isCancelled, requestedSearchTerm == searchTerm else {
+        return
+      }
+      branches = page.branches
+      pagination.didReceivePage(pageInfo: page.pageInfo)
+    } catch {
+      if !Task.isCancelled, requestedSearchTerm == searchTerm {
+        errorMessage = error.localizedDescription
+      }
     }
 
-    filteredUpdates = filtered
+    if !Task.isCancelled, requestedSearchTerm == searchTerm {
+      isLoadingInitial = false
+    }
+  }
+
+  private func loadNextPage() {
+    guard !isLoadingInitial, !isLoadingMore, pagination.hasMore else {
+      return
+    }
+
+    Task {
+      await loadNextPage()
+    }
+  }
+
+  private func loadNextPage() async {
+    guard !isLoadingInitial, !isLoadingMore, pagination.hasMore,
+          let cursor = pagination.nextCursor else {
+      return
+    }
+
+    let requestedSearchTerm = searchTerm
+    isLoadingMore = true
+    errorMessage = nil
+
+    do {
+      let page = try await Queries.getBranches(
+        appId: viewModel.structuredBuildInfo.appId,
+        after: cursor,
+        first: pagination.pageSize,
+        runtimeVersion: viewModel.structuredBuildInfo.runtimeVersion,
+        platform: "IOS",
+        searchTerm: requestedSearchTerm
+      )
+
+      guard !Task.isCancelled, requestedSearchTerm == searchTerm else {
+        return
+      }
+      branches.append(contentsOf: page.branches)
+      pagination.didReceivePage(pageInfo: page.pageInfo)
+    } catch {
+      if !Task.isCancelled, requestedSearchTerm == searchTerm {
+        errorMessage = error.localizedDescription
+      }
+    }
+
+    if !Task.isCancelled, requestedSearchTerm == searchTerm {
+      isLoadingMore = false
+    }
   }
 
   private var loading: some View {
@@ -148,14 +213,13 @@ struct UpdatesListView: View {
     .padding()
   }
 
-  @ViewBuilder
-  func createError(message: String) -> some View {
+  private func errorView(message: String) -> some View {
     VStack(spacing: 12) {
       Image(systemName: "exclamationmark.triangle")
         .foregroundColor(.red)
         .font(.title2)
 
-      Text("Error loading updates")
+      Text("Error loading branches")
         .font(.headline)
 
       Text(message)
@@ -164,52 +228,95 @@ struct UpdatesListView: View {
         .multilineTextAlignment(.center)
 
       Button("Retry") {
-        loadBranches()
+        Task {
+          await reloadBranches()
+        }
       }
       .buttonStyle(.borderedProminent)
     }
     .padding()
   }
 
-  private var emptyUpdates: some View {
+  private var emptyBranches: some View {
     VStack(spacing: 16) {
-      Image(systemName: "tray")
+      Image(systemName: "arrow.triangle.branch")
         .resizable()
         .scaledToFit()
         .frame(width: 44, height: 44)
         .foregroundColor(.gray)
 
-      if filterByCompatibility {
-        VStack(spacing: 8) {
-          Text("No compatible updates")
-            .font(.headline)
-            .multilineTextAlignment(.center)
+      VStack(spacing: 8) {
+        Text(searchTerm == nil ? "No branches available" : "No matching branches")
+          .font(.headline)
+          .multilineTextAlignment(.center)
 
-          Text("No updates match this runtime version. Turn off \"Compatible only\" to see all updates.")
+        Text(searchTerm == nil
+          ? "Publish an update with EAS Update and it will appear here."
+          : "Try a different branch name.")
+          .font(.system(size: 14))
+          .multilineTextAlignment(.center)
+          .foregroundStyle(.secondary)
+
+        if searchTerm == nil,
+           let destination = URL(string: "https://docs.expo.dev/eas-update/getting-started/") {
+          Link("Learn how to publish", destination: destination)
             .font(.system(size: 14))
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.secondary)
-        }
-      } else {
-        VStack(spacing: 8) {
-          Text("No updates yet")
-            .font(.headline)
-            .multilineTextAlignment(.center)
-
-          Text("Publish an update with EAS Update and it will appear here.")
-            .font(.system(size: 14))
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.secondary)
-
-          if let destination = URL(string: "https://docs.expo.dev/eas-update/getting-started/") {
-            Link("Learn how to publish", destination: destination)
-              .font(.system(size: 14))
-              .foregroundColor(.blue)
-          }
+            .foregroundColor(.blue)
         }
       }
     }
     .padding()
   }
+
+  private func retryRow(message: String) -> some View {
+    VStack(spacing: 8) {
+      Text(message)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+
+      Button("Retry") {
+        loadNextPage()
+      }
+      .buttonStyle(.bordered)
+    }
+    .frame(maxWidth: .infinity)
+    .padding()
+  }
+
+  private func branchCard(_ branch: Branch) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        BranchBadge(branchName: branch.name)
+        Spacer()
+        Image(systemName: "chevron.right")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+
+      if let update = branch.compatibleUpdate {
+        HStack(alignment: .top, spacing: 8) {
+          Image("update-icon", bundle: getDevLauncherBundle())
+            .resizable()
+            .frame(width: 16, height: 16)
+
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Update \"\(update.message.isEmpty ? update.id : update.message)\"")
+              .font(.system(size: 15, weight: .semibold))
+              .lineLimit(1)
+            Text("Published \(formattedUpdateDate(update.createdAt))")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
+        }
+      } else {
+        Label("No compatible update found for this branch.", systemImage: "exclamationmark.triangle")
+          .font(.subheadline.weight(.medium))
+          .foregroundStyle(.orange)
+      }
+    }
+    .padding()
+    .background(Color.expoSecondarySystemBackground)
+    .clipShape(RoundedRectangle(cornerRadius: 12))
+  }
 }
-// swiftlint:enable closure_body_length

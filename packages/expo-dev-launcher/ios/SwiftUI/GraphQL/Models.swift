@@ -34,27 +34,46 @@ struct MeUserActorData: Codable {
 struct Branch: Codable {
   let id: String
   let name: String
-  let compatibleUpdates: [CompatibleUpdate]
+  let compatibleUpdates: [Update]
+
+  var compatibleUpdate: Update? {
+    compatibleUpdates.first
+  }
 }
 
-struct CompatibleUpdate: Codable {
-  let id: String
+struct BranchesPage {
+  let branches: [Branch]
+  let pageInfo: PageInfo
 }
 
-struct BranchesResponse: Codable {
-  let data: BranchesData
+struct BranchesPaginatedResponse: Codable {
+  let data: BranchesPaginatedData
 }
 
-struct BranchesData: Codable {
-  let app: AppWithBranches
+struct BranchesPaginatedData: Codable {
+  let app: AppWithBranchesPaginated
 }
 
-struct AppWithBranches: Codable {
-  let byId: ProjectWithBranches
+struct AppWithBranchesPaginated: Codable {
+  let byId: ProjectWithBranchesPaginated
 }
 
-struct ProjectWithBranches: Codable {
-  let updateBranches: [Branch]
+struct ProjectWithBranchesPaginated: Codable {
+  let branchesPaginated: BranchesConnection
+}
+
+struct BranchesConnection: Codable {
+  let edges: [BranchEdge]
+  let pageInfo: PageInfo
+}
+
+struct BranchEdge: Codable {
+  let node: Branch
+}
+
+struct PageInfo: Codable {
+  let hasNextPage: Bool
+  let endCursor: String?
 }
 
 struct Channel: Codable {
